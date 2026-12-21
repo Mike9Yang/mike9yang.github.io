@@ -1,0 +1,24 @@
+---
+import { AUTHOR, SITE_TITLE } from '../consts';
+
+const year = new Date().getFullYear();
+---
+
+<footer class="site-footer">
+  <div class="container container--wide footer-inner">
+    <div class="footer-colophon">
+      <span>© {year} {SITE_TITLE}</span>
+      <span aria-hidden="true">·</span>
+      <span>以 Astro 驱动</span>
+      <span aria-hidden="true">·</span>
+      <span>书于静处</span>
+    </div>
+
+    <div class="footer-links">
+      <a href="/blog/">文章</a>
+      <a href="/notes/">随笔</a>
+      <a href="/rss.xml">RSS</a>
+      <a href={AUTHOR.github} target="_blank" rel="noopener noreferrer">GitHub</a>
+    </div>
+  </div>
+</footer>

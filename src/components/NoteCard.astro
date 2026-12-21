@@ -1,0 +1,48 @@
+---
+import { formatDate, formatDateCN, formatTimeHM, getTagHref, hasExplicitTime } from '../utils/content';
+
+interface Props {
+  id: string;
+  pubDate: Date;
+  title?: string;
+  mood?: string;
+  tags: string[];
+  showYear?: boolean;
+}
+
+const { id, pubDate, title, mood, tags, showYear = false } = Astro.props;
+const dateLabel = showYear ? formatDate(pubDate) : formatDateCN(pubDate);
+const timeLabel = hasExplicitTime(pubDate) ? ` · ${formatTimeHM(pubDate)}` : '';
+---
+
+<article id={`note-${id}`} class="note-entry" data-tags={tags.join(',')}>
+  <div class="note-surface">
+    <div class="note-meta">
+      <div class="note-meta-left">
+        <time class="note-time" datetime={pubDate.toISOString()}>
+          {dateLabel}{timeLabel}
+        </time>
+        {mood && <span class="note-mood">{mood}</span>}
+      </div>
+      <a class="note-permalink" href={`/notes/#note-${id}`} aria-label="本条随笔锚点链接">
+        #
+      </a>
+    </div>
+
+    {title && <h3 class="note-title">{title}</h3>}
+
+    <div class="prose prose-note">
+      <slot />
+    </div>
+
+    {tags.length > 0 && (
+      <div class="note-tags">
+        {tags.map((tag) => (
+          <a class="tag-inline" href={getTagHref(tag)}>
+            #{tag}
+          </a>
+        ))}
+      </div>
+    )}
+  </div>
+</article>

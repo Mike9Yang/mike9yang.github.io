@@ -1,0 +1,151 @@
+<dialog id="search-modal" class="search-dialog" aria-label="站内搜索">
+  <div class="search-dialog-header">
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.8"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      style="color: var(--ink-muted); flex-shrink: 0;"
+      aria-hidden="true"
+    >
+      <circle cx="11" cy="11" r="7"></circle>
+      <path d="m20 20-3.5-3.5"></path>
+    </svg>
+    <input
+      id="search-input"
+      class="search-dialog-input"
+      type="search"
+      placeholder="搜索文章标题、随笔内容或标签…"
+      autocomplete="off"
+      spellcheck="false"
+    />
+    <button id="search-close" class="search-close-btn" type="button">Esc</button>
+  </div>
+  <div id="search-results" class="search-results" role="region" aria-live="polite">
+    <div class="search-empty">输入关键词以检索全部文章与随笔</div>
+  </div>
+</dialog>
+
+<script>
+  interface SearchItem {
+    type: 'post' | 'note';
+    title: string;
+    excerpt: string;
+    tags: string[];
+    category: string;
+    date: string;
+    url: string;
+  }
+
+  const dialog = document.getElementById('search-modal') as HTMLDialogElement | null;
+  const trigger = document.getElementById('search-trigger');
+  const closeBtn = document.getElementById('search-close');
+  const input = document.getElementById('search-input') as HTMLInputElement | null;
+  const resultsEl = document.getElementById('search-results');
+
+  let indexCache: SearchItem[] | null = null;
+  let loadPromise: Promise<SearchItem[]> | null = null;
+
+  function escapeHtml(str: string): string {
+    return str
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  async function ensureIndex(): Promise<SearchItem[]> {
+    if (indexCache) return indexCache;
+    if (!loadPromise) {
+      loadPromise = fetch('/search-index.json')
+        .then((res) => (res.ok ? res.json() : []))
+        .then((data: SearchItem[]) => {
+          indexCache = data;
+          return data;
+        })
+        .catch(() => []);
+    }
+    return loadPromise;
+  }
+
+  function renderResults(items: SearchItem[], query: string) {
+    if (!resultsEl) return;
+    const trimmed = query.trim().toLowerCase();
+
+    if (!trimmed) {
+      const preview = items.slice(0, 6);
+      if (preview.length === 0) {
+        resultsEl.innerHTML = '<div class="search-empty">暂无可检索的内容</div>';
+        return;
+      }
+      resultsEl.innerHTML = preview.map(renderItem).join('');
+      return;
+    }
+
+    const terms = trimmed.split(/\s+/).filter(Boolean);
+    const matched = items.filter((item) => {
+      const haystack = `${item.title} ${item.excerpt} ${item.category} ${item.tags.join(' ')}`.toLowerCase();
+      return terms.every((term) => haystack.includes(term));
+    });
+
+    if (matched.length === 0) {
+      resultsEl.innerHTML = `<div class="search-empty">未找到与「${escapeHtml(query.trim())}」匹配的内容</div>`;
+      return;
+    }
+
+    resultsEl.innerHTML = matched.map(renderItem).join('');
+  }
+
+  function renderItem(item: SearchItem): string {
+    const typeLabel = item.type === 'post' ? '文章' : '随笔';
+    const metaTag = item.category ? ` · ${escapeHtml(item.category)}` : '';
+    return `
+      <a class="search-result-item" href="${escapeHtml(item.url)}">
+        <div class="search-result-meta">
+          <span class="search-result-type">${typeLabel}</span>
+          <span>·</span>
+          <time class="tabular">${escapeHtml(item.date)}</time>${metaTag}
+        </div>
+        <div class="search-result-title">${escapeHtml(item.title)}</div>
+        <div class="search-result-excerpt">${escapeHtml(item.excerpt)}</div>
+      </a>
+    `;
+  }
+
+  async function openModal() {
+    if (!dialog) return;
+    if (!dialog.open) dialog.showModal();
+    input?.focus();
+    const items = await ensureIndex();
+    renderResults(items, input?.value ?? '');
+  }
+
+  function closeModal() {
+    if (dialog?.open) dialog.close();
+  }
+
+  trigger?.addEventListener('click', openModal);
+  closeBtn?.addEventListener('click', closeModal);
+
+  dialog?.addEventListener('click', (event) => {
+    if (event.target === dialog) closeModal();
+  });
+
+  input?.addEventListener('input', async () => {
+    const items = await ensureIndex();
+    renderResults(items, input.value);
+  });
+
+  document.addEventListener('keydown', (event) => {
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+      event.preventDefault();
+      if (dialog?.open) closeModal();
+      else openModal();
+    }
+  });
+</script>

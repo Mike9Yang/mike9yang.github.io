@@ -1,0 +1,77 @@
+---
+export interface HeadingItem {
+  depth: number;
+  slug: string;
+  text: string;
+}
+
+interface Props {
+  headings: HeadingItem[];
+  variant: 'desktop' | 'mobile';
+}
+
+const { headings, variant } = Astro.props;
+const tocItems = headings.filter((h) => h.depth === 2 || h.depth === 3);
+---
+
+{tocItems.length >= 2 && variant === 'desktop' && (
+  <aside class="toc-sidebar" aria-label="文章目录">
+    <p class="toc-title">目录</p>
+    <ul class="toc-list">
+      {tocItems.map((heading) => (
+        <li class={heading.depth === 3 ? 'toc-item--sub' : undefined}>
+          <a class="toc-link" href={`#${heading.slug}`} data-toc-link={heading.slug}>
+            {heading.text}
+          </a>
+        </li>
+      ))}
+    </ul>
+  </aside>
+)}
+
+{tocItems.length >= 2 && variant === 'mobile' && (
+  <details class="toc-mobile">
+    <summary>本文目录 ({tocItems.length})</summary>
+    <ul class="toc-list">
+      {tocItems.map((heading) => (
+        <li class={heading.depth === 3 ? 'toc-item--sub' : undefined}>
+          <a class="toc-link" href={`#${heading.slug}`}>
+            {heading.text}
+          </a>
+        </li>
+      ))}
+    </ul>
+  </details>
+)}
+
+{tocItems.length >= 2 && variant === 'desktop' && (
+  <script>
+    const tocLinks = Array.from(document.querySelectorAll<HTMLAnchorElement>('[data-toc-link]'));
+    const headings = tocLinks
+      .map((link) => document.getElementById(link.dataset.tocLink || ''))
+      .filter((el): el is HTMLElement => el !== null);
+
+    if (headings.length > 0 && 'IntersectionObserver' in window) {
+      const setActive = (id: string) => {
+        tocLinks.forEach((link) => {
+          link.classList.toggle('is-active', link.dataset.tocLink === id);
+        });
+      };
+
+      const observer = new IntersectionObserver(
+        (entries) => {
+          const visible = entries
+            .filter((entry) => entry.isIntersecting)
+            .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+          if (visible.length > 0) {
+            setActive(visible[0].target.id);
+          }
+        },
+        { rootMargin: '-88px 0px -65% 0px', threshold: [0, 1] },
+      );
+
+      headings.forEach((heading) => observer.observe(heading));
+      setActive(headings[0].id);
+    }
+  </script>
+)}

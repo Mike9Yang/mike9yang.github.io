@@ -1,0 +1,103 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { formatDate, getPlainExcerpt, getReadingStats } from '../../utils/content';
+
+export async function getStaticPaths() {
+  const posts = (await getCollection('blog', ({ data }) => !data.draft)).sort(
+    (a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf(),
+  );
+  const notes = (await getCollection('notes', ({ data }) => !data.draft)).sort(
+    (a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf(),
+  );
+
+  const uniqueTags = new Set<string>();
+  posts.forEach((post) => post.data.tags.forEach((tag) => uniqueTags.add(tag)));
+  notes.forEach((note) => note.data.tags.forEach((tag) => uniqueTags.add(tag)));
+
+  return Array.from(uniqueTags).map((tag) => ({
+    params: { tag },
+    props: {
+      tag,
+      matchedPosts: posts.filter((post) => post.data.tags.includes(tag)),
+      matchedNotes: notes.filter((note) => note.data.tags.includes(tag)),
+    },
+  }));
+}
+
+const { tag, matchedPosts, matchedNotes } = Astro.props;
+const totalCount = matchedPosts.length + matchedNotes.length;
+---
+
+<BaseLayout title={`#${tag}`} description={`包含标签 #${tag} 的文章与随笔合集。`}>
+  <div class="container page-section">
+    <header class="page-header">
+      <h1># {tag}</h1>
+      <p class="page-subtitle">
+        <a class="subtle-link" href="/tags/">← 返回全部标签</a>
+      </p>
+      <p class="page-count">
+        共 {totalCount} 条记录（{matchedPosts.length} 篇文章 · {matchedNotes.length} 条随笔）
+      </p>
+    </header>
+
+    {matchedPosts.length > 0 && (
+      <section class="tag-section">
+        <h2>相关文章 ({matchedPosts.length})</h2>
+        <div class="post-ledger">
+          {matchedPosts.map((post) => {
+            const stats = getReadingStats(post.body ?? '');
+            return (
+              <article class="post-row">
+                <time class="post-row-date" datetime={post.data.pubDate.toISOString()}>
+                  {formatDate(post.data.pubDate)}
+                </time>
+                <div class="post-row-main">
+                  <h3 class="post-row-title">
+                    <a href={`/blog/${post.id}/`}>{post.data.title}</a>
+                  </h3>
+                  <p class="post-row-desc">{post.data.description}</p>
+                  <div class="post-row-meta">
+                    <span class="meta-category">{post.data.category}</span>
+                    <span class="meta-sep" aria-hidden="true">·</span>
+                    <span class="tabular">{stats.label}</span>
+                  </div>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      </section>
+    )}
+
+    {matchedNotes.length > 0 && (
+      <section class="tag-section">
+        <h2>相关随笔 ({matchedNotes.length})</h2>
+        <div class="post-ledger">
+          {matchedNotes.map((note) => {
+            const displayTitle = note.data.title || `随笔 · ${formatDate(note.data.pubDate)}`;
+            const excerpt = getPlainExcerpt(note.body ?? '', 120);
+            return (
+              <article class="post-row">
+                <time class="post-row-date" datetime={note.data.pubDate.toISOString()}>
+                  {formatDate(note.data.pubDate)}
+                </time>
+                <div class="post-row-main">
+                  <h3 class="post-row-title">
+                    <a href={`/notes/#note-${note.id}`}>{displayTitle}</a>
+                  </h3>
+                  <p class="post-row-desc">{excerpt}</p>
+                  {note.data.mood && (
+                    <div class="post-row-meta">
+                      <span class="note-mood">{note.data.mood}</span>
+                    </div>
+                  )}
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      </section>
+    )}
+  </div>
+</BaseLayout>
