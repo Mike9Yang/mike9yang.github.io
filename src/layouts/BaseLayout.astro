@@ -1,0 +1,68 @@
+---
+import BaseHead from '../components/BaseHead.astro';
+import Footer from '../components/Footer.astro';
+import Header from '../components/Header.astro';
+import SearchModal from '../components/SearchModal.astro';
+
+interface Props {
+  title?: string;
+  description?: string;
+  type?: 'website' | 'article';
+  publishedTime?: Date;
+}
+
+const { title, description, type, publishedTime } = Astro.props;
+---
+
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+  <head>
+    <BaseHead title={title} description={description} type={type} publishedTime={publishedTime} />
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">跳至正文</a>
+    <Header />
+    <main id="main-content">
+      <slot />
+    </main>
+    <Footer />
+    <SearchModal />
+
+    <script>
+      // Enhance Shiki code blocks with clean copy buttons
+      document.querySelectorAll<HTMLPreElement>('pre.astro-code').forEach((pre) => {
+        if (pre.parentElement?.classList.contains('code-block-wrapper')) return;
+
+        const wrapper = document.createElement('div');
+        wrapper.className = 'code-block-wrapper';
+        pre.parentNode?.insertBefore(wrapper, pre);
+        wrapper.appendChild(pre);
+
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'code-copy-btn';
+        button.textContent = '复制';
+        button.setAttribute('aria-label', '复制代码');
+
+        let timer: number | undefined;
+        button.addEventListener('click', async () => {
+          const code = pre.querySelector('code')?.innerText ?? pre.innerText;
+          try {
+            await navigator.clipboard.writeText(code);
+            button.textContent = '已复制';
+            button.classList.add('is-copied');
+            window.clearTimeout(timer);
+            timer = window.setTimeout(() => {
+              button.textContent = '复制';
+              button.classList.remove('is-copied');
+            }, 1800);
+          } catch {
+            button.textContent = '复制失败';
+          }
+        });
+
+        wrapper.appendChild(button);
+      });
+    </script>
+  </body>
+</html>

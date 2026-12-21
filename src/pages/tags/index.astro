@@ -1,0 +1,52 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getTagHref } from '../../utils/content';
+
+const posts = await getCollection('blog', ({ data }) => !data.draft);
+const notes = await getCollection('notes', ({ data }) => !data.draft);
+
+const tagMap = new Map<string, { posts: number; notes: number; total: number }>();
+
+for (const post of posts) {
+  for (const tag of post.data.tags) {
+    const stat = tagMap.get(tag) ?? { posts: 0, notes: 0, total: 0 };
+    stat.posts += 1;
+    stat.total += 1;
+    tagMap.set(tag, stat);
+  }
+}
+
+for (const note of notes) {
+  for (const tag of note.data.tags) {
+    const stat = tagMap.get(tag) ?? { posts: 0, notes: 0, total: 0 };
+    stat.notes += 1;
+    stat.total += 1;
+    tagMap.set(tag, stat);
+  }
+}
+
+const tags = Array.from(tagMap.entries()).sort((a, b) => {
+  if (b[1].total !== a[1].total) return b[1].total - a[1].total;
+  return a[0].localeCompare(b[0], 'zh-CN');
+});
+---
+
+<BaseLayout title="标签索引" description="汇集全站长文与随笔的主题标签索引。">
+  <div class="container page-section">
+    <header class="page-header">
+      <h1>标签索引</h1>
+      <p class="page-subtitle">跨越文章与随笔的主题脉络，点击任意标签查看相关记录。</p>
+      <p class="page-count">共 {tags.length} 个标签</p>
+    </header>
+
+    <div class="tag-cloud">
+      {tags.map(([tag, stat]) => (
+        <a id={`tag-${tag}`} class="tag-cloud-item" href={getTagHref(tag)}>
+          <span>#{tag}</span>
+          <span class="tag-cloud-count">{stat.total}</span>
+        </a>
+      ))}
+    </div>
+  </div>
+</BaseLayout>

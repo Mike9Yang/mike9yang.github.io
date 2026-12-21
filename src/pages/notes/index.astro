@@ -1,0 +1,149 @@
+---
+import { getCollection, render } from 'astro:content';
+import NoteCard from '../../components/NoteCard.astro';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { formatYearMonth, formatYearMonthKey } from '../../utils/content';
+
+const notes = (await getCollection('notes', ({ data }) => !data.draft)).sort(
+  (a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf(),
+);
+
+const renderedNotes = await Promise.all(
+  notes.map(async (note) => {
+    const { Content } = await render(note);
+    return { note, Content };
+  }),
+);
+
+// Aggregate tag counts across notes
+const tagCounts = new Map<string, number>();
+for (const note of notes) {
+  for (const tag of note.data.tags) {
+    tagCounts.set(tag, (tagCounts.get(tag) ?? 0) + 1);
+  }
+}
+const tags = Array.from(tagCounts.entries()).sort((a, b) => b[1] - a[1]);
+
+// Group rendered notes by Year-Month descending
+interface MonthGroup {
+  key: string;
+  label: string;
+  items: typeof renderedNotes;
+}
+
+const monthMap = new Map<string, MonthGroup>();
+for (const entry of renderedNotes) {
+  const key = formatYearMonthKey(entry.note.data.pubDate);
+  if (!monthMap.has(key)) {
+    monthMap.set(key, {
+      key,
+      label: formatYearMonth(entry.note.data.pubDate),
+      items: [],
+    });
+  }
+  monthMap.get(key)!.items.push(entry);
+}
+const monthGroups = Array.from(monthMap.values());
+---
+
+<BaseLayout
+  title="随笔 · 时间线"
+  description="介于长文与沉默之间的碎片记录——读书摘录、技术灵感与日常吉光片羽。"
+>
+  <div class="container page-section">
+    <header class="page-header">
+      <h1>随笔 · 时间线</h1>
+      <p class="page-subtitle">
+        介于长文与沉默之间的碎片记录——读书摘录、技术灵感与日常吉光片羽。不必起承转合，记下就好。
+      </p>
+      <p id="notes-visible-count" class="page-count">共 {notes.length} 条随笔</p>
+    </header>
+
+    {tags.length > 0 && (
+      <div id="notes-tag-filters" class="filter-bar" role="group" aria-label="按标签筛选随笔">
+        <button
+          id="filter-all"
+          class="filter-chip is-active"
+          type="button"
+          data-filter-tag="all"
+          aria-pressed="true"
+        >
+          <span>全部</span>
+          <span class="filter-chip-count">{notes.length}</span>
+        </button>
+        {tags.map(([tag, count]) => (
+          <button
+            class="filter-chip"
+            type="button"
+            data-filter-tag={tag}
+            aria-pressed="false"
+          >
+            <span>#{tag}</span>
+            <span class="filter-chip-count">{count}</span>
+          </button>
+        ))}
+      </div>
+    )}
+
+    <div id="notes-timeline-groups">
+      {monthGroups.map((group) => (
+        <section class="notes-month-group" data-month-group={group.key}>
+          <h2 class="notes-month-heading">{group.label}</h2>
+          <div class="notes-timeline">
+            {group.items.map(({ note, Content }) => (
+              <NoteCard
+                id={note.id}
+                pubDate={note.data.pubDate}
+                title={note.data.title}
+                mood={note.data.mood}
+                tags={note.data.tags}
+              >
+                <Content />
+              </NoteCard>
+            ))}
+          </div>
+        </section>
+      ))}
+    </div>
+  </div>
+</BaseLayout>
+
+<script>
+  const filterButtons = Array.from(
+    document.querySelectorAll<HTMLButtonElement>('#notes-tag-filters [data-filter-tag]'),
+  );
+  const monthGroups = Array.from(document.querySelectorAll<HTMLElement>('[data-month-group]'));
+  const countEl = document.getElementById('notes-visible-count');
+
+  filterButtons.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const selectedTag = btn.dataset.filterTag || 'all';
+      filterButtons.forEach((item) => {
+        const isActive = item === btn;
+        item.classList.toggle('is-active', isActive);
+        item.setAttribute('aria-pressed', String(isActive));
+      });
+
+      let visibleTotal = 0;
+      monthGroups.forEach((group) => {
+        const entries = Array.from(group.querySelectorAll<HTMLElement>('.note-entry'));
+        let visibleInGroup = 0;
+        entries.forEach((entry) => {
+          const rawTags = entry.dataset.tags ? entry.dataset.tags.split(',') : [];
+          const matched = selectedTag === 'all' || rawTags.includes(selectedTag);
+          entry.hidden = !matched;
+          if (matched) visibleInGroup += 1;
+        });
+        group.hidden = visibleInGroup === 0;
+        visibleTotal += visibleInGroup;
+      });
+
+      if (countEl) {
+        countEl.textContent =
+          selectedTag === 'all'
+            ? `共 ${visibleTotal} 条随笔`
+            : `标签「#${selectedTag}」下共 ${visibleTotal} 条随笔`;
+      }
+    });
+  });
+</script>

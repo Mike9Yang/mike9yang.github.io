@@ -1,0 +1,72 @@
+---
+import { AUTHOR } from '../consts';
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+
+<BaseLayout title="关于" description={`关于 ${AUTHOR.name} 与这个个人博客的说明。`}>
+  <div class="container page-section">
+    <section class="about-profile">
+      <img
+        class="about-avatar"
+        src="/images/avatar.png"
+        alt={`${AUTHOR.name} 头像`}
+        width="96"
+        height="96"
+      />
+      <div>
+        <h1>关于 {AUTHOR.name}</h1>
+        <p class="about-handle">{AUTHOR.handle} · {AUTHOR.location}</p>
+      </div>
+    </section>
+
+    <div class="about-tip">
+      提示：本页为预置模板内容，你可以直接编辑 <code>src/pages/about.astro</code> 与
+      <code>src/consts.ts</code> 替换为自己的真实简介、经历与社交链接。
+    </div>
+
+    <div class="prose">
+      <h2>你好，欢迎来到这里</h2>
+      <p>
+        我是 <strong>{AUTHOR.name}</strong>。这个站点最早建于 2023 年 8 月，后来沉寂了一阵子。2026
+        年末，我决定把它从旧的静态产物彻底重构为一个清爽、可持续书写、真正属于自己的角落。
+      </p>
+      <p>
+        我喜欢在安静的环境里整理思路，也习惯把一闪而过的念头随手记下来。对我而言，博客不是为了追逐流量，而是给自己的记忆与判断留一份可检索的档案。
+      </p>
+
+      <h2>长文与随笔</h2>
+      <p>站点里的内容分成两条线索并行维护：</p>
+      <ul>
+        <li>
+          <strong>文章（<code>/blog</code>）</strong>：需要结构与推敲的长文记录，包括技术笔记、工具设计与阅读复盘。
+        </li>
+        <li>
+          <strong>随笔（<code>/notes</code>）</strong>：按时间线排列的碎片动态，可以是一段摘录、一条命令行备忘，或者散步时想到的一句话。
+        </li>
+      </ul>
+
+      <h2>本站构建（Colophon）</h2>
+      <p>为了把注意力留给文字本身，整站采用了克制的技术栈与纯手写样式：</p>
+      <ul>
+        <li>框架：<strong>Astro</strong>（静态生成 + 内容集合强类型校验）</li>
+        <li>样式：<strong>原生 CSS 变量设计系统</strong>，支持温润纸感浅色与暖夜深色两种阅读模式</li>
+        <li>排版：Newsreader / 思源宋体标题，搭配 Plus Jakarta Sans / 思源黑体正文与 JetBrains Mono 代码</li>
+        <li>检索与订阅：构建期生成的本地全文索引（<code>⌘K</code>）与 RSS 2.0 订阅源</li>
+        <li>部署：推送至 GitHub 后通过 GitHub Actions 自动构建发布到 GitHub Pages</li>
+      </ul>
+
+      <h2>找到我</h2>
+      <ul>
+        <li>
+          GitHub：<a href={AUTHOR.github} target="_blank" rel="noopener noreferrer">{AUTHOR.github}</a>
+        </li>
+        <li>
+          邮箱：<a href={`mailto:${AUTHOR.email}`}>{AUTHOR.email}</a>
+        </li>
+        <li>
+          订阅：<a href="/rss.xml">RSS Feed</a>
+        </li>
+      </ul>
+    </div>
+  </div>
+</BaseLayout>

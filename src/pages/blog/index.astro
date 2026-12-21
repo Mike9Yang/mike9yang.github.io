@@ -1,0 +1,132 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { formatDate, formatMonthDay, getReadingStats } from '../../utils/content';
+
+const posts = (await getCollection('blog', ({ data }) => !data.draft)).sort(
+  (a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf(),
+);
+
+const categoryCounts = new Map<string, number>();
+for (const post of posts) {
+  categoryCounts.set(post.data.category, (categoryCounts.get(post.data.category) ?? 0) + 1);
+}
+const categories = Array.from(categoryCounts.entries()).sort((a, b) => b[1] - a[1]);
+
+const groupedByYear = new Map<number, typeof posts>();
+for (const post of posts) {
+  const year = Number(formatDate(post.data.pubDate).slice(0, 4));
+  const list = groupedByYear.get(year) ?? [];
+  list.push(post);
+  groupedByYear.set(year, list);
+}
+const years = Array.from(groupedByYear.entries()).sort((a, b) => b[0] - a[0]);
+---
+
+<BaseLayout title="文章归档" description="成体系的长文写作、技术实践与思考归档。">
+  <div class="container page-section">
+    <header class="page-header">
+      <h1>文章归档</h1>
+      <p class="page-subtitle">经过梳理与推敲的长文记录——涵盖工程实践、工具设计、阅读笔记与个人思考。</p>
+      <p id="blog-visible-count" class="page-count">共 {posts.length} 篇文章</p>
+    </header>
+
+    {categories.length > 1 && (
+      <div id="blog-category-filters" class="filter-bar" role="group" aria-label="按分类筛选文章">
+        <button
+          class="filter-chip is-active"
+          type="button"
+          data-filter-category="all"
+          aria-pressed="true"
+        >
+          <span>全部</span>
+          <span class="filter-chip-count">{posts.length}</span>
+        </button>
+        {categories.map(([category, count]) => (
+          <button
+            class="filter-chip"
+            type="button"
+            data-filter-category={category}
+            aria-pressed="false"
+          >
+            <span>{category}</span>
+            <span class="filter-chip-count">{count}</span>
+          </button>
+        ))}
+      </div>
+    )}
+
+    <div id="blog-archive-list">
+      {years.map(([year, yearPosts]) => (
+        <section class="year-group" data-year-group={year}>
+          <h2 class="year-heading">{year}</h2>
+          <div class="post-ledger">
+            {yearPosts.map((post) => {
+              const stats = getReadingStats(post.body ?? '');
+              return (
+                <article class="post-row" data-category={post.data.category}>
+                  <time class="post-row-date" datetime={post.data.pubDate.toISOString()}>
+                    {formatMonthDay(post.data.pubDate)}
+                  </time>
+                  <div class="post-row-main">
+                    <h3 class="post-row-title">
+                      <a href={`/blog/${post.id}/`}>{post.data.title}</a>
+                    </h3>
+                    <p class="post-row-desc">{post.data.description}</p>
+                    <div class="post-row-meta">
+                      <span class="meta-category">{post.data.category}</span>
+                      <span class="meta-sep" aria-hidden="true">·</span>
+                      <span class="tabular">{stats.label}</span>
+                      {post.data.tags.slice(0, 3).map((tag) => (
+                        <span class="subtle-link">#{tag}</span>
+                      ))}
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </section>
+      ))}
+    </div>
+  </div>
+</BaseLayout>
+
+<script>
+  const filterBtns = Array.from(
+    document.querySelectorAll<HTMLButtonElement>('#blog-category-filters [data-filter-category]'),
+  );
+  const yearGroups = Array.from(document.querySelectorAll<HTMLElement>('[data-year-group]'));
+  const countEl = document.getElementById('blog-visible-count');
+
+  filterBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const selected = btn.dataset.filterCategory || 'all';
+      filterBtns.forEach((item) => {
+        const active = item === btn;
+        item.classList.toggle('is-active', active);
+        item.setAttribute('aria-pressed', String(active));
+      });
+
+      let visibleTotal = 0;
+      yearGroups.forEach((group) => {
+        const rows = Array.from(group.querySelectorAll<HTMLElement>('.post-row'));
+        let groupVisible = 0;
+        rows.forEach((row) => {
+          const match = selected === 'all' || row.dataset.category === selected;
+          row.hidden = !match;
+          if (match) groupVisible += 1;
+        });
+        group.hidden = groupVisible === 0;
+        visibleTotal += groupVisible;
+      });
+
+      if (countEl) {
+        countEl.textContent =
+          selected === 'all'
+            ? `共 ${visibleTotal} 篇文章`
+            : `分类「${selected}」下共 ${visibleTotal} 篇文章`;
+      }
+    });
+  });
+</script>
